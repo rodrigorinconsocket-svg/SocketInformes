@@ -3,21 +3,28 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function Header() {
+export function Header({
+  userEmail,
+  logoutAction,
+}: {
+  userEmail: string | null;
+  logoutAction: () => Promise<void>;
+}) {
   const path = usePathname();
   if (path?.startsWith("/r/") || path?.startsWith("/w/")) return null;
+  if (path === "/login") return null;
 
   return (
     <header className="border-b border-[color:var(--border)] bg-[color:var(--surface)]/80 backdrop-blur sticky top-0 z-10">
-      <div className="mx-auto max-w-5xl px-4 py-3 flex items-center justify-between">
+      <div className="mx-auto max-w-5xl px-4 py-3 flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2 font-semibold">
           <span className="inline-block h-6 w-6 rounded-md bg-[color:var(--accent)]" />
           <span>
             socket<span className="text-[color:var(--accent)]">Informes</span>
           </span>
         </Link>
-        <nav className="flex items-center gap-4 text-sm text-[color:var(--muted)]">
-          <Link href="/" className="hover:text-[color:var(--foreground)]">
+        <nav className="flex items-center gap-3 md:gap-4 text-sm text-[color:var(--muted)]">
+          <Link href="/" className="hidden md:inline hover:text-[color:var(--foreground)]">
             Inicio
           </Link>
           <Link
@@ -39,6 +46,17 @@ export function Header() {
           >
             Nueva sesión
           </Link>
+          {userEmail && (
+            <form action={logoutAction} className="inline">
+              <button
+                type="submit"
+                className="text-xs text-[color:var(--muted)] hover:text-red-400 underline"
+                title={`Sesión: ${userEmail}`}
+              >
+                Salir
+              </button>
+            </form>
+          )}
         </nav>
       </div>
     </header>
