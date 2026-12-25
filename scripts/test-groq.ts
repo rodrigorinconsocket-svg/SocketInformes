@@ -108,6 +108,13 @@ async function main() {
     console.log(`- ${m.metric}: ${m.current} → ${m.target}`);
     console.log(`  (${m.why})`);
   }
+  console.log("---- COACH SCRIPT ----");
+  console.log(res.payload.coach_script);
+  const wc = (res.payload.coach_script || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  console.log(`\n(≈ ${wc} palabras · ~${Math.round((wc / 150) * 60)}s a 150 wpm)`);
 }
 
 main()

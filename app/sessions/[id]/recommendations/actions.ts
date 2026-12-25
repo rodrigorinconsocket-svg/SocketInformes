@@ -183,6 +183,7 @@ export async function generateRecommendationAction(input: {
       diagnosis: result.payload.diagnosis,
       exercises: result.payload.exercises,
       metricTargets: result.payload.metric_targets,
+      coachScript: result.payload.coach_script,
       model: result.model,
       rawResponse: result.rawResponse as object,
     })

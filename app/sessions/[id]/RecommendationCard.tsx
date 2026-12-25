@@ -17,6 +17,7 @@ export interface Recommendation {
   metricTargets:
     | Array<{ metric: string; current: string; target: string; why: string }>
     | null;
+  coachScript: string | null;
   model: string | null;
   createdAt: Date | string;
 }
@@ -280,6 +281,10 @@ function RecommendationItem({
             </section>
           )}
 
+          {rec.coachScript && (
+            <CoachScriptSection script={rec.coachScript} recId={rec.id} />
+          )}
+
           <div className="flex items-center gap-2 pt-2 border-t border-[color:var(--border)]">
             <a
               href={`/sessions/${sessionId}/pdf?template=recommendation&recId=${rec.id}`}
@@ -305,3 +310,71 @@ function RecommendationItem({
 
 const inputCls =
   "w-full rounded-lg border border-[color:var(--border)] bg-[color:var(--surface-2)] px-3 py-2 text-sm placeholder:text-zinc-600 focus:border-[color:var(--accent)] focus:outline-none";
+
+function CoachScriptSection({
+  script,
+  recId,
+}: {
+  script: string;
+  recId: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(script);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // ignore
+    }
+  }
+
+  function download() {
+    const blob = new Blob([script], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `guion_${recId.slice(0, 8)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const wordCount = script.trim().split(/\s+/).filter(Boolean).length;
+  const approxSeconds = Math.round((wordCount / 150) * 60);
+
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-2">
+        <h4 className="text-xs uppercase tracking-wider text-[color:var(--accent)]">
+          Guion del vídeo (para que lo leas al grabar)
+        </h4>
+        <span className="text-[11px] text-[color:var(--muted)]">
+          ≈ {approxSeconds}s · {wordCount} palabras
+        </span>
+      </div>
+      <div className="rounded-xl border border-[color:var(--accent)] bg-black/30 p-4 text-sm leading-relaxed whitespace-pre-wrap font-[color:var(--foreground)]">
+        {script}
+      </div>
+      <div className="flex items-center gap-2 mt-3">
+        <button
+          type="button"
+          onClick={copy}
+          className="rounded-full bg-[color:var(--accent)] text-black font-semibold px-3 py-1.5 text-xs hover:brightness-110 transition"
+        >
+          {copied ? "✓ Copiado" : "Copiar guion"}
+        </button>
+        <button
+          type="button"
+          onClick={download}
+          className="rounded-full border border-[color:var(--border)] px-3 py-1.5 text-xs hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] transition"
+        >
+          Descargar .txt
+        </button>
+        <span className="text-[11px] text-[color:var(--muted)] ml-auto">
+          Léelo a ritmo tranquilo
+        </span>
+      </div>
+    </section>
+  );
+}

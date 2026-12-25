@@ -6,6 +6,7 @@ import {
   createEmptySession,
   type NewSessionState,
 } from "./actions";
+import { DictationButton } from "@/app/components/DictationButton";
 
 type StudentOption = {
   id: string;
@@ -16,67 +17,12 @@ type StudentOption = {
 export function NewSessionForm({ students }: { students: StudentOption[] }) {
   return (
     <div className="flex flex-col gap-6">
-      <ImportSection />
-      <Divider />
+      {/* Flujo móvil-primero: anotar en caliente lo trabajado,
+          la URL de Trackman se pega luego desde el PC. */}
       <ManualSection students={students} />
+      <Divider />
+      <ImportSection />
     </div>
-  );
-}
-
-function ImportSection() {
-  const [state, action, pending] = useActionState<NewSessionState, FormData>(
-    createSessionFromUrl,
-    null
-  );
-  return (
-    <section className="rounded-2xl border border-[color:var(--accent)] bg-[color:var(--surface)] p-5 md:p-6">
-      <header className="mb-4">
-        <h2 className="text-lg font-semibold">Importar desde Trackman</h2>
-        <p className="text-sm text-[color:var(--muted)] mt-1">
-          Pega el enlace del reporte dinámico. Importamos alumno, palos y
-          tiros automáticamente.
-        </p>
-      </header>
-
-      <form action={action} className="flex flex-col gap-4">
-        <Field label="URL del reporte de Trackman">
-          <textarea
-            name="url"
-            rows={2}
-            placeholder="https://web-dynamic-reports.trackmangolf.com/?r=..."
-            className={textareaCls}
-          />
-        </Field>
-
-        <Field label="¿En qué has trabajado? (foco)">
-          <textarea
-            name="focus"
-            rows={2}
-            placeholder="Ej. Club path con driver; angle of attack con hierro 7"
-            className={textareaCls}
-          />
-        </Field>
-
-        <Field label="Notas (opcional)">
-          <textarea
-            name="notes"
-            rows={2}
-            placeholder="Observaciones de la sesión"
-            className={textareaCls}
-          />
-        </Field>
-
-        {state && "error" in state && <ErrorBox msg={state.error} />}
-
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-full bg-[color:var(--accent)] text-black font-semibold px-5 py-3 disabled:opacity-60 hover:brightness-110 transition w-fit"
-        >
-          {pending ? "Importando…" : "Importar sesión"}
-        </button>
-      </form>
-    </section>
   );
 }
 
@@ -88,18 +34,24 @@ function ManualSection({ students }: { students: StudentOption[] }) {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <section className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface)] p-5 md:p-6">
+    <section className="rounded-2xl border border-[color:var(--accent)] bg-[color:var(--surface)] p-5 md:p-6">
       <header className="mb-4">
-        <h2 className="text-lg font-semibold">Crear sesión manual</h2>
+        <h2 className="text-lg font-semibold">
+          Crear sesión rápida{" "}
+          <span className="text-xs font-normal text-[color:var(--muted)]">
+            (ideal desde el móvil)
+          </span>
+        </h2>
         <p className="text-sm text-[color:var(--muted)] mt-1">
-          Sin URL todavía. Guarda el foco ahora y pegas la URL de Trackman
-          cuando tengas un rato.
+          Elige alumno, dicta en qué habéis trabajado y listo. La URL de
+          Trackman y los datos los añades luego desde el ordenador.
         </p>
       </header>
 
       {students.length === 0 ? (
         <p className="text-sm text-[color:var(--muted)]">
-          Aún no tienes alumnos. Crea uno importando una sesión primero.
+          Aún no tienes alumnos. Crea uno importando una sesión desde la URL
+          de Trackman primero.
         </p>
       ) : (
         <form action={action} className="flex flex-col gap-4">
@@ -134,17 +86,28 @@ function ManualSection({ students }: { students: StudentOption[] }) {
             </Field>
           </div>
 
-          <Field label="¿En qué has trabajado? (foco)">
+          <Field
+            label="¿En qué habéis trabajado?"
+            right={<DictationButton targetName="focus" />}
+          >
             <textarea
               name="focus"
-              rows={2}
-              placeholder="Ej. Trabajar impacto centrado con hierro 7"
+              rows={4}
+              placeholder="Ej. Club path con driver (salir más hacia dentro); impacto centrado con hierro 7; sensación de manos adelante"
               className={textareaCls}
             />
           </Field>
 
-          <Field label="Notas (opcional)">
-            <textarea name="notes" rows={2} className={textareaCls} />
+          <Field
+            label="Notas privadas (opcional)"
+            right={<DictationButton targetName="notes" label="Dictar" />}
+          >
+            <textarea
+              name="notes"
+              rows={2}
+              placeholder="Observaciones, próximos pasos…"
+              className={textareaCls}
+            />
           </Field>
 
           {state && "error" in state && <ErrorBox msg={state.error} />}
@@ -152,12 +115,77 @@ function ManualSection({ students }: { students: StudentOption[] }) {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-full border border-[color:var(--accent)] text-[color:var(--accent)] font-semibold px-5 py-3 disabled:opacity-60 hover:bg-[color:var(--accent)] hover:text-black transition w-fit"
+            className="rounded-full bg-[color:var(--accent)] text-black font-semibold px-5 py-3 disabled:opacity-60 hover:brightness-110 transition w-full md:w-fit"
           >
-            {pending ? "Creando…" : "Crear sesión vacía"}
+            {pending ? "Creando…" : "Crear sesión"}
           </button>
         </form>
       )}
+    </section>
+  );
+}
+
+function ImportSection() {
+  const [state, action, pending] = useActionState<NewSessionState, FormData>(
+    createSessionFromUrl,
+    null
+  );
+  return (
+    <section className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--surface)] p-5 md:p-6">
+      <header className="mb-4">
+        <h2 className="text-lg font-semibold">
+          O importar desde Trackman ahora
+        </h2>
+        <p className="text-sm text-[color:var(--muted)] mt-1">
+          Si ya tienes la URL del reporte dinámico a mano, pégala aquí y se
+          importan alumno, palos y tiros al momento.
+        </p>
+      </header>
+
+      <form action={action} className="flex flex-col gap-4">
+        <Field label="URL del reporte de Trackman">
+          <textarea
+            name="url"
+            rows={2}
+            placeholder="https://web-dynamic-reports.trackmangolf.com/?r=..."
+            className={textareaCls}
+          />
+        </Field>
+
+        <Field
+          label="¿En qué habéis trabajado? (foco)"
+          right={<DictationButton targetName="focus" />}
+        >
+          <textarea
+            name="focus"
+            rows={3}
+            placeholder="Ej. Club path con driver; angle of attack con hierro 7"
+            className={textareaCls}
+          />
+        </Field>
+
+        <Field
+          label="Notas (opcional)"
+          right={<DictationButton targetName="notes" label="Dictar" />}
+        >
+          <textarea
+            name="notes"
+            rows={2}
+            placeholder="Observaciones de la sesión"
+            className={textareaCls}
+          />
+        </Field>
+
+        {state && "error" in state && <ErrorBox msg={state.error} />}
+
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-full border border-[color:var(--accent)] text-[color:var(--accent)] font-semibold px-5 py-3 disabled:opacity-60 hover:bg-[color:var(--accent)] hover:text-black transition w-full md:w-fit"
+        >
+          {pending ? "Importando…" : "Importar sesión"}
+        </button>
+      </form>
     </section>
   );
 }
@@ -174,15 +202,20 @@ function Divider() {
 
 function Field({
   label,
+  right,
   children,
 }: {
   label: string;
+  right?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs uppercase tracking-wider text-[color:var(--muted)]">
-        {label}
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-xs uppercase tracking-wider text-[color:var(--muted)]">
+          {label}
+        </span>
+        {right}
       </span>
       {children}
     </label>

@@ -15,6 +15,9 @@
     "@anthropic-ai/sdk": "^1.24.0",
     "@neondatabase/serverless": "^1.2.2",
     "@react-pdf/renderer": "^4.9.2",
+    "@remotion/bundler": "^4.0.551",
+    "@remotion/cli": "^4.0.551",
+    "@remotion/renderer": "^4.0.551",
     "drizzle-orm": "^0.45.4",
     "googleapis": "^191.0.0",
     "groq-sdk": "^1.6.0",
@@ -24,6 +27,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "remotion": "^4.0.551",
     "zod": "^4.6.7"
   },
   "devDependencies": {

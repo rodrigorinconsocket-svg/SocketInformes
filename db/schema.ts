@@ -67,10 +67,13 @@ export const sessions = pgTable(
     notes: text("notes"),
     rawJson: jsonb("raw_json"),
     optimizer: jsonb("optimizer"),
+    publicToken: text("public_token"),
     status: sessionStatus("status").default("draft").notNull(),
     pdfDriveId: text("pdf_drive_id"),
     pdfDriveUrl: text("pdf_drive_url"),
     imagesDriveFolderId: text("images_drive_folder_id"),
+    videoPath: text("video_path"),
+    videoRenderedAt: timestamp("video_rendered_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -82,6 +85,7 @@ export const sessions = pgTable(
       t.studentId,
       t.sessionDate
     ),
+    publicTokenIdx: uniqueIndex("sessions_public_token_idx").on(t.publicToken),
   })
 );
 
@@ -214,6 +218,30 @@ export const sessionPdfs = pgTable(
   })
 );
 
+export const sessionViews = pgTable(
+  "session_views",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    userAgent: text("user_agent"),
+    referrer: text("referrer"),
+    source: text("source").default("landing").notNull(),
+    ipHash: text("ip_hash"),
+  },
+  (t) => ({
+    sessionIdx: index("session_views_session_idx").on(t.sessionId, t.viewedAt),
+    studentIdx: index("session_views_student_idx").on(t.studentId, t.viewedAt),
+  })
+);
+
 export const sessionImages = pgTable(
   "session_images",
   {
@@ -252,6 +280,7 @@ export const sessionRecommendations = pgTable(
     diagnosis: text("diagnosis"),
     exercises: jsonb("exercises"),
     metricTargets: jsonb("metric_targets"),
+    coachScript: text("coach_script"),
     model: text("model"),
     rawResponse: jsonb("raw_response"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -261,6 +290,65 @@ export const sessionRecommendations = pgTable(
   (t) => ({
     sessionIdx: index("session_recs_session_idx").on(t.sessionId, t.createdAt),
     studentIdx: index("session_recs_student_idx").on(t.studentId, t.createdAt),
+  })
+);
+
+export const wrappedReports = pgTable(
+  "wrapped_reports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    periodType: text("period_type").notNull(), // 'month' | 'year' | 'range'
+    periodKey: text("period_key").notNull(),   // '2026-12' | '2026' | '2026-12-01_2026-12-31'
+    periodStart: date("period_start").notNull(),
+    periodEnd: date("period_end").notNull(),
+    title: text("title"),
+    publicToken: text("public_token").notNull(),
+    stats: jsonb("stats").notNull(),
+    status: text("status").default("draft").notNull(), // 'draft' | 'published'
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    videoPath: text("video_path"),
+    videoRenderedAt: timestamp("video_rendered_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => ({
+    tokenIdx: uniqueIndex("wrapped_public_token_idx").on(t.publicToken),
+    studentPeriodIdx: uniqueIndex("wrapped_student_period_idx").on(
+      t.studentId,
+      t.periodType,
+      t.periodKey
+    ),
+    studentIdx: index("wrapped_student_idx").on(t.studentId, t.periodStart),
+  })
+);
+
+export const wrappedViews = pgTable(
+  "wrapped_views",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    wrappedId: uuid("wrapped_id")
+      .notNull()
+      .references(() => wrappedReports.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    userAgent: text("user_agent"),
+    referrer: text("referrer"),
+    ipHash: text("ip_hash"),
+  },
+  (t) => ({
+    wrappedIdx: index("wrapped_views_wrapped_idx").on(t.wrappedId, t.viewedAt),
+    studentIdx: index("wrapped_views_student_idx").on(t.studentId, t.viewedAt),
   })
 );
 
@@ -290,3 +378,5 @@ export type SessionClub = typeof sessionClubs.$inferSelect;
 export type NewSessionClub = typeof sessionClubs.$inferInsert;
 export type Shot = typeof shots.$inferSelect;
 export type NewShot = typeof shots.$inferInsert;
+export type WrappedReport = typeof wrappedReports.$inferSelect;
+export type NewWrappedReport = typeof wrappedReports.$inferInsert;

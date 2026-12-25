@@ -25,6 +25,10 @@ import {
   TrackmanInsightsCard,
   type InsightClub,
 } from "./TrackmanInsightsCard";
+import { ShareCard } from "./ShareCard";
+import { EngagementCard } from "./EngagementCard";
+import { VideoCard } from "./VideoCard";
+import { DeleteSessionButton } from "./DeleteSessionButton";
 import type { OptimizerByClub } from "@/lib/trackman";
 import { readDriveRecord } from "@/lib/drive/oauth";
 import { sessionImages, sessionRecommendations } from "@/db/schema";
@@ -93,6 +97,7 @@ export default async function SessionPage({ params }: PageProps<"/sessions/[id]"
         diagnosis: sessionRecommendations.diagnosis,
         exercises: sessionRecommendations.exercises,
         metricTargets: sessionRecommendations.metricTargets,
+        coachScript: sessionRecommendations.coachScript,
         model: sessionRecommendations.model,
         createdAt: sessionRecommendations.createdAt,
       })
@@ -126,6 +131,7 @@ export default async function SessionPage({ params }: PageProps<"/sessions/[id]"
     diagnosis: r.diagnosis,
     exercises: r.exercises as Recommendation["exercises"],
     metricTargets: r.metricTargets as Recommendation["metricTargets"],
+    coachScript: r.coachScript,
     model: r.model,
     createdAt: r.createdAt,
   }));
@@ -179,6 +185,13 @@ export default async function SessionPage({ params }: PageProps<"/sessions/[id]"
               Ver en Trackman ↗
             </a>
           )}
+          <div className="ml-auto">
+            <DeleteSessionButton
+              sessionId={session.id}
+              sessionNumber={session.sessionNumber}
+              studentFirstName={student.firstName}
+            />
+          </div>
         </div>
       </header>
 
@@ -207,6 +220,29 @@ export default async function SessionPage({ params }: PageProps<"/sessions/[id]"
           <ImportUrlCard sessionId={session.id} />
         </section>
       )}
+
+      <section>
+        <ShareCard
+          sessionId={session.id}
+          initialToken={session.publicToken}
+          baseUrl={process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3001"}
+        />
+      </section>
+
+      <section>
+        <VideoCard
+          sessionId={session.id}
+          initialVideoPath={session.videoPath}
+          initialRenderedAt={session.videoRenderedAt}
+        />
+      </section>
+
+      <section>
+        <EngagementCard
+          sessionId={session.id}
+          hasPublicLink={!!session.publicToken}
+        />
+      </section>
 
       <section>
         <DriveCard

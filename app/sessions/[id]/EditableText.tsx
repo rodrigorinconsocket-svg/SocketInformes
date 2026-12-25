@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { updateSessionMeta, type SessionMetaField } from "./actions";
+import { DictationButton } from "@/app/components/DictationButton";
 
 export function EditableText({
   sessionId,
@@ -81,9 +82,12 @@ export function EditableText({
     <div
       className={`rounded-2xl border ${borderColor} bg-[color:var(--surface)] p-5`}
     >
-      <p className="text-xs uppercase tracking-wider text-[color:var(--muted)] mb-2">
-        {label}
-      </p>
+      <div className="flex items-center justify-between mb-2 gap-2">
+        <p className="text-xs uppercase tracking-wider text-[color:var(--muted)]">
+          {label}
+        </p>
+        <DictationButton getTarget={() => textareaRef.current} />
+      </div>
       <textarea
         ref={textareaRef}
         value={value}

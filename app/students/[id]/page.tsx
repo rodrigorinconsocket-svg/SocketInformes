@@ -8,9 +8,12 @@ import {
   sessionClubs as sessionClubsTable,
   shots as shotsTable,
   sessionPdfs as sessionPdfsTable,
+  sessionViews as sessionViewsTable,
+  wrappedReports as wrappedReportsTable,
 } from "@/db/schema";
 import { fmtClub, fmtDate, fmtNum } from "@/lib/format";
 import { Sparkline } from "./Sparkline";
+import { WrappedSection } from "./WrappedSection";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +104,41 @@ async function getPdfTotals(studentId: string) {
   return totals;
 }
 
+async function getEngagement(studentId: string) {
+  const [row] = await db
+    .select({
+      landingViews: sql<number>`count(*) filter (where ${sessionViewsTable.source} = 'landing')::int`,
+      lastView: sql<string | null>`max(${sessionViewsTable.viewedAt})`,
+    })
+    .from(sessionViewsTable)
+    .where(eq(sessionViewsTable.studentId, studentId));
+  return {
+    landingViews: row?.landingViews ?? 0,
+    lastView: row?.lastView ?? null,
+  };
+}
+
+async function getWrappeds(studentId: string) {
+  return db
+    .select({
+      id: wrappedReportsTable.id,
+      periodType: wrappedReportsTable.periodType,
+      periodKey: wrappedReportsTable.periodKey,
+      title: wrappedReportsTable.title,
+      publicToken: wrappedReportsTable.publicToken,
+      periodStart: wrappedReportsTable.periodStart,
+      periodEnd: wrappedReportsTable.periodEnd,
+      status: wrappedReportsTable.status,
+      publishedAt: wrappedReportsTable.publishedAt,
+      videoPath: wrappedReportsTable.videoPath,
+      videoRenderedAt: wrappedReportsTable.videoRenderedAt,
+      updatedAt: wrappedReportsTable.updatedAt,
+    })
+    .from(wrappedReportsTable)
+    .where(eq(wrappedReportsTable.studentId, studentId))
+    .orderBy(desc(wrappedReportsTable.periodStart));
+}
+
 async function getHistory(studentId: string) {
   return db
     .select({
@@ -122,13 +160,15 @@ export default async function StudentProfilePage({
   const student = await getStudent(id);
   if (!student) notFound();
 
-  const [totals, pdfTotals, prs, distribution, evolution, history] =
+  const [totals, pdfTotals, engagement, prs, distribution, evolution, wrappeds, history] =
     await Promise.all([
       getTotals(id),
       getPdfTotals(id),
+      getEngagement(id),
       getPRs(id),
       getDistribution(id),
       getEvolution(id),
+      getWrappeds(id),
       getHistory(id),
     ]);
 
@@ -210,6 +250,29 @@ export default async function StudentProfilePage({
           <StatTile
             label="En Drive"
             value={String(pdfTotals.drive)}
+          />
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-3">Wrapped del alumno</h2>
+        <WrappedSection
+          studentId={id}
+          studentEmail={student.email ?? null}
+          wrappeds={wrappeds}
+        />
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-3">Engagement</h2>
+        <div className="grid gap-3 grid-cols-2">
+          <StatTile
+            label="Vistas de landings"
+            value={String(engagement.landingViews)}
+          />
+          <StatTile
+            label="Última vez que la abrió"
+            value={fmtDate(engagement.lastView)}
           />
         </div>
       </section>

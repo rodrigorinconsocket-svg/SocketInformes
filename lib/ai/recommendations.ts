@@ -25,6 +25,7 @@ export interface RecommendationPayload {
   diagnosis: string;
   exercises: RecommendationExercise[];
   metric_targets: MetricTarget[];
+  coach_script: string;
 }
 
 export interface ShotRow {
@@ -71,8 +72,9 @@ export interface GenerateResult {
   rawResponse: unknown;
 }
 
-const SYSTEM_PROMPT = `Eres un coach de golf experto en Trackman y planes de entrenamiento.
-Hablas español neutro, cercano, directo. Respondes SIEMPRE con la función save_recommendation.
+const SYSTEM_PROMPT = `Eres {{COACH}}, un coach de golf experto en Trackman. Hablas DIRECTAMENTE al alumno (de tú), en primera persona del plural cuando os une ("hoy hemos trabajado…", "nos ha dado", "te propongo"). Español neutro, cercano, directo, sin corporativo. NUNCA te refieres al alumno en tercera persona.
+
+Respondes SIEMPRE con la función save_recommendation.
 
 REGLAS NO NEGOCIABLES:
 1. SÓLO usas los datos numéricos que te doy. NUNCA inventes cifras, palos, o patrones que no aparezcan abajo.
@@ -86,7 +88,8 @@ REGLAS NO NEGOCIABLES:
    - Club Path > 0 = in-to-out. Club Path < 0 = out-to-in.
    - Face Angle > 0 = abierta al objetivo. Face Angle < 0 = cerrada.
 5. Diagnóstico basado en el patrón REAL de la sesión. Si los Curve son todos negativos, el alumno DRAW/HOOK — NUNCA digas slice.
-6. Ejercicios específicos: nombra la métrica Trackman que trabajan y el valor objetivo numérico (si optimizer existe, usa su rango).`;
+6. Ejercicios específicos: nombra la métrica Trackman que trabajan y el valor objetivo numérico (si optimizer existe, usa su rango).
+7. El coach_script es un guion para GRABAR UN VÍDEO: prosa fluida en primera persona, 45-75 segundos leído a ritmo tranquilo (≈120-180 palabras), hablando al alumno. Empieza saludando por su nombre, mencionas 1-2 datos destacados citando cifras concretas, 1-2 insights técnicos (face/path/impacto/loft), el objetivo principal, y cierras con ánimo. Sin bullets, sin títulos, sin asteriscos, sin saltos de línea para enumerar: SOLO PROSA.`;
 
 const RECOMMENDATION_TOOL = {
   type: "function" as const,
@@ -166,8 +169,19 @@ const RECOMMENDATION_TOOL = {
             required: ["metric", "current", "target", "why"],
           },
         },
+        coach_script: {
+          type: "string",
+          description:
+            "Guion para grabar un vídeo de 45-75 segundos narrado por el coach, en primera persona hablando directamente al alumno (tú). SOLO PROSA FLUIDA, sin bullets, títulos, asteriscos ni saltos para enumerar. Empieza saludando al alumno por su nombre, menciona 1-2 datos destacados citando cifras concretas, 1-2 insights técnicos (face/path/impacto/loft), introduce el objetivo principal, y cierra con ánimo. ~120-180 palabras.",
+        },
       },
-      required: ["summary", "diagnosis", "exercises", "metric_targets"],
+      required: [
+        "summary",
+        "diagnosis",
+        "exercises",
+        "metric_targets",
+        "coach_script",
+      ],
     },
   },
 };
@@ -313,12 +327,15 @@ export async function generateRecommendation(
   const client = new Groq({ apiKey });
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 
+  const coachName = process.env.COACH_NAME || "Rodrigo";
+  const systemPrompt = SYSTEM_PROMPT.replace("{{COACH}}", coachName);
+
   const completion = await client.chat.completions.create({
     model,
-    temperature: 0.3,
-    max_tokens: 2500,
+    temperature: 0.35,
+    max_tokens: 3000,
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       { role: "user", content: buildUserPrompt(input) },
     ],
     tools: [RECOMMENDATION_TOOL],

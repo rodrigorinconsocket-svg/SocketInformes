@@ -10,8 +10,34 @@ import { readDriveRecord } from "@/lib/drive/oauth";
 import { sendEmailViaGmail } from "@/lib/email/gmail";
 import { resolveTemplate } from "@/lib/pdf/registry";
 import { fmtDate } from "@/lib/format";
+import { randomBytes } from "node:crypto";
+import { computeSessionVideoStats } from "@/lib/video/session-stats";
 
 export type SessionMetaField = "focus" | "notes";
+
+// ---------------------------------------------------------------------------
+// Borrar sesión (cascada por FK: shots, clubs, pdfs, views, recs, images)
+// ---------------------------------------------------------------------------
+
+export async function deleteSession(
+  sessionId: string
+): Promise<{ ok: true; studentId: string } | { error: string }> {
+  const [existing] = await db
+    .select({ id: sessions.id, studentId: sessions.studentId })
+    .from(sessions)
+    .where(eq(sessions.id, sessionId))
+    .limit(1);
+  if (!existing) return { error: "Sesión no encontrada." };
+
+  try {
+    await db.delete(sessions).where(eq(sessions.id, sessionId));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath("/");
+  revalidatePath(`/students/${existing.studentId}`);
+  return { ok: true, studentId: existing.studentId };
+}
 
 export async function updateSessionMeta(
   sessionId: string,
@@ -162,7 +188,7 @@ export async function emailSessionPdf(
 
 Aquí te paso el informe de la sesión del ${fmtDate(
     pdf.sessionDate
-  )} en el indoor. Léelo con calma, me cuentas qué te parece y lo trabajamos la próxima clase.
+  )} en Socket. Léelo con calma, me cuentas qué te parece y lo trabajamos la próxima clase.
 
 Un saludo,
 ${process.env.COACH_NAME || "Rodrigo"}`;
@@ -211,4 +237,120 @@ ${process.env.COACH_NAME || "Rodrigo"}`;
   revalidatePath(`/sessions/${sessionId}`);
   revalidatePath(`/students/${pdf.studentId}`);
   return { ok: true, to, messageId: sendRes.messageId };
+}
+
+// ---------------------------------------------------------------------------
+// Link público de la sesión (landing interactiva en /r/[token])
+// ---------------------------------------------------------------------------
+
+export type PublicLinkResult =
+  | { ok: true; token: string | null }
+  | { error: string };
+
+export async function generatePublicLink(
+  sessionId: string
+): Promise<PublicLinkResult> {
+  const token = randomBytes(24).toString("base64url");
+  try {
+    await db
+      .update(sessions)
+      .set({ publicToken: token })
+      .where(eq(sessions.id, sessionId));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath(`/sessions/${sessionId}`);
+  return { ok: true, token };
+}
+
+export async function revokePublicLink(
+  sessionId: string
+): Promise<PublicLinkResult> {
+  try {
+    await db
+      .update(sessions)
+      .set({ publicToken: null })
+      .where(eq(sessions.id, sessionId));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath(`/sessions/${sessionId}`);
+  return { ok: true, token: null };
+}
+
+// ---------------------------------------------------------------------------
+// Vídeo Remotion por sesión
+// ---------------------------------------------------------------------------
+
+export type RenderSessionVideoResult =
+  | { ok: true; videoPath: string }
+  | { ok: false; error: string };
+
+function sessionDateLabel(date: string): string {
+  const d = new Date(date + "T12:00:00Z");
+  if (Number.isNaN(d.getTime())) return date;
+  return d.toLocaleDateString("es-ES", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export async function renderSessionVideo(
+  sessionId: string
+): Promise<RenderSessionVideoResult> {
+  const stats = await computeSessionVideoStats(sessionId);
+  if (!stats) return { ok: false, error: "Sesión no encontrada." };
+  if (stats.totalShots === 0) {
+    return {
+      ok: false,
+      error: "La sesión aún no tiene datos de tiros.",
+    };
+  }
+
+  const inputProps = {
+    firstName: stats.firstName,
+    sessionNumber: stats.sessionNumber,
+    sessionDateLabel: sessionDateLabel(stats.sessionDate),
+    totalShots: stats.totalShots,
+    clubsCount: stats.clubsCount,
+    topClubs: stats.topClubs.map((c) => ({
+      club: c.club,
+      shotCount: c.shotCount,
+      avgCarry: c.avgCarry,
+      avgTotal: c.avgTotal,
+      avgClubSpeed: c.avgClubSpeed,
+      avgBallSpeed: c.avgBallSpeed,
+      avgSmash: c.avgSmash,
+      avgSpin: c.avgSpin,
+      avgLaunchAngle: c.avgLaunchAngle,
+      avgAttackAngle: c.avgAttackAngle,
+      avgClubPath: c.avgClubPath,
+      avgFaceAngle: c.avgFaceAngle,
+      avgFaceToPath: c.avgFaceToPath,
+      avgMaxHeight: c.avgMaxHeight,
+      avgHangTime: c.avgHangTime,
+      bestCarry: c.bestCarry,
+    })),
+    longestShot: stats.longestShot,
+    fastestBall: stats.fastestBall,
+    bestSmash: stats.bestSmash,
+    coachName: stats.coachName,
+  };
+
+  try {
+    const { renderSessionMp4 } = await import("@/lib/video/render");
+    const result = await renderSessionMp4(sessionId, inputProps);
+    await db
+      .update(sessions)
+      .set({
+        videoPath: result.publicPath,
+        videoRenderedAt: new Date(),
+      })
+      .where(eq(sessions.id, sessionId));
+    revalidatePath(`/sessions/${sessionId}`);
+    return { ok: true, videoPath: result.publicPath };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }

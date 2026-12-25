@@ -36,6 +36,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# vídeos renderizados localmente (pesados, se generan desde el PC del coach)
+/public/videos/
+
+# scratchpad de Remotion
+/remotion/.bundle/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

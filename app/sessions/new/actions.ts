@@ -18,6 +18,8 @@ import {
 } from "@/lib/trackman";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { generateRecommendationAction } from "@/app/sessions/[id]/recommendations/actions";
 
 export type NewSessionState =
   | { error: string }
@@ -122,6 +124,33 @@ async function fetchAndStoreOptimizer(
   }
 }
 
+function scheduleAutoRecommendation(
+  sessionId: string,
+  focus: string | null
+): void {
+  if (!focus) return;
+  try {
+    after(async () => {
+      try {
+        await generateRecommendationAction({
+          sessionId,
+          goal: focus,
+          presetKey: null,
+        });
+      } catch (e) {
+        console.error("[auto-reco] failed", e);
+      }
+    });
+  } catch {
+    // Si `after` no está disponible, fire-and-forget
+    void generateRecommendationAction({
+      sessionId,
+      goal: focus,
+      presetKey: null,
+    }).catch((e) => console.error("[auto-reco] fallback failed", e));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Importar desde URL (crea alumno si no existe)
 // ---------------------------------------------------------------------------
@@ -207,6 +236,7 @@ export async function createSessionFromUrl(
     reportId,
     parsed.measurementIdsByClub
   );
+  scheduleAutoRecommendation(session.id, focus);
 
   revalidatePath("/");
   redirect(`/sessions/${session.id}`);
@@ -321,6 +351,13 @@ export async function attachTrackmanUrlToSession(
 
   await persistParsedPayload(sessionId, parsed);
   await fetchAndStoreOptimizer(sessionId, reportId, parsed.measurementIdsByClub);
+
+  const [existingFocus] = await db
+    .select({ focus: sessionsTable.focus })
+    .from(sessionsTable)
+    .where(eq(sessionsTable.id, sessionId))
+    .limit(1);
+  scheduleAutoRecommendation(sessionId, existingFocus?.focus ?? null);
 
   // vincular alumno al Trackman player id si aún no tiene
   const [student] = await db
